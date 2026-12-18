@@ -1,0 +1,473 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email == 'prasathnesa1@gmail.com' &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.mobileNumber is string && data.mobileNumber.size() <= 20 &&
+        data.email is string && data.email.size() <= 150 &&
+        data.village is string && data.village.size() <= 100 &&
+        data.district is string && data.district.size() <= 100 &&
+        data.state is string && data.state.size() <= 100 &&
+        data.preferredLanguage in ['en', 'ta'] &&
+        data.role in ['FARMER', 'OWNER'] &&
+        (!('avatarUri' in data) || data.avatarUri == null || (data.avatarUri is string && data.avatarUri.size() <= 1000)) &&
+        (!('savedTractorIds' in data) || isValidStringList(data.savedTractorIds, 50)) &&
+        (!('favouriteOwnerIds' in data) || isValidStringList(data.favouriteOwnerIds, 50)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminAccount(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 100)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTractor(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100 &&
+        data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 60 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 80 &&
+        data.manufacturingYear is int && data.manufacturingYear >= 1980 && data.manufacturingYear <= 2035 &&
+        data.horsepower is int && data.horsepower >= 10 && data.horsepower <= 200 &&
+        data.registrationNumber is string && data.registrationNumber.size() >= 4 && data.registrationNumber.size() <= 30 &&
+        data.village is string && data.village.size() >= 1 && data.village.size() <= 100 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 100 &&
+        data.state is string && data.state.size() >= 1 && data.state.size() <= 100 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.serviceRadiusKm is int && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 300 &&
+        isValidStringList(data.services, 20) &&
+        isValidStringList(data.attachments, 20) &&
+        data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 50000 &&
+        data.halfDayRate is number && data.halfDayRate >= 0 && data.halfDayRate <= 100000 &&
+        data.fullDayRate is number && data.fullDayRate >= 0 && data.fullDayRate <= 200000 &&
+        data.perAcreRate is number && data.perAcreRate >= 0 && data.perAcreRate <= 100000 &&
+        data.fuelIncluded is bool &&
+        data.operatorAvailable is bool &&
+        data.transportAvailable is bool &&
+        data.operatorChargePerHour is number && data.operatorChargePerHour >= 0 && data.operatorChargePerHour <= 10000 &&
+        data.fuelChargePerHour is number && data.fuelChargePerHour >= 0 && data.fuelChargePerHour <= 10000 &&
+        data.transportFlatFee is number && data.transportFlatFee >= 0 && data.transportFlatFee <= 50000 &&
+        data.workingHours is string && data.workingHours.size() <= 60 &&
+        data.availableNow is bool &&
+        data.activeListing is bool &&
+        data.demoListing is bool &&
+        data.verificationStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+        data.ratingCount is int && data.ratingCount >= 0 && data.ratingCount <= 1000000 &&
+        (!('photoUri' in data) || data.photoUri == null || (data.photoUri is string && data.photoUri.size() <= 1000)) &&
+        (!('rcDocLabel' in data) || data.rcDocLabel == null || (data.rcDocLabel is string && data.rcDocLabel.size() <= 200)) &&
+        (!('idProofLabel' in data) || data.idProofLabel == null || (data.idProofLabel is string && data.idProofLabel.size() <= 200)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBooking(data) {
+      return data.farmerId is string && data.farmerId.size() >= 1 && data.farmerId.size() <= 128 &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 100 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+        data.tractorId is string && data.tractorId.size() >= 1 && data.tractorId.size() <= 128 &&
+        data.tractorTitle is string && data.tractorTitle.size() >= 1 && data.tractorTitle.size() <= 150 &&
+        data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 80 &&
+        isValidStringList(data.attachments, 15) &&
+        data.tractorCount is int && data.tractorCount >= 1 && data.tractorCount <= 10 &&
+        data.emergencyRequest is bool &&
+        data.pricingModel in ['HOURLY', 'HALF_DAY', 'FULL_DAY', 'PER_ACRE', 'CUSTOM'] &&
+        data.landSizeAcres is number && data.landSizeAcres >= 0 && data.landSizeAcres <= 5000 &&
+        data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 720 &&
+        data.bookingDate is string && data.bookingDate.size() >= 4 && data.bookingDate.size() <= 30 &&
+        data.startTime is string && data.startTime.size() >= 2 && data.startTime.size() <= 20 &&
+        data.fieldAddress is string && data.fieldAddress.size() >= 2 && data.fieldAddress.size() <= 300 &&
+        data.fieldLatitude is number && data.fieldLatitude >= -90 && data.fieldLatitude <= 90 &&
+        data.fieldLongitude is number && data.fieldLongitude >= -180 && data.fieldLongitude <= 180 &&
+        data.operatorRequested is bool &&
+        (!('specialInstructions' in data) || data.specialInstructions == null || (data.specialInstructions is string && data.specialInstructions.size() <= 500)) &&
+        data.baseAmount is number && data.baseAmount >= 0 && data.baseAmount <= 5000000 &&
+        data.fuelCharge is number && data.fuelCharge >= 0 && data.fuelCharge <= 1000000 &&
+        data.operatorCharge is number && data.operatorCharge >= 0 && data.operatorCharge <= 1000000 &&
+        data.equipmentCharge is number && data.equipmentCharge >= 0 && data.equipmentCharge <= 1000000 &&
+        data.transportCharge is number && data.transportCharge >= 0 && data.transportCharge <= 1000000 &&
+        data.platformFee is number && data.platformFee >= 0 && data.platformFee <= 1000000 &&
+        data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 1000000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.status in ['PENDING', 'ACCEPTED', 'REJECTED', 'CONFIRMED', 'OWNER_TRAVELLING', 'WORK_STARTED', 'WORK_COMPLETED', 'CANCELLED', 'REFUND_PENDING', 'REFUNDED'] &&
+        data.paymentMethod in ['UPI', 'DEBIT_CARD', 'CREDIT_CARD', 'NET_BANKING', 'CASH'] &&
+        data.paymentStatus in ['UNPAID', 'PAID', 'DEMO_PAID', 'REFUND_PENDING', 'REFUNDED'] &&
+        (!('paymentRef' in data) || data.paymentRef == null || (data.paymentRef is string && data.paymentRef.size() <= 100)) &&
+        (!('rescheduleNote' in data) || data.rescheduleNote == null || (data.rescheduleNote is string && data.rescheduleNote.size() <= 300)) &&
+        isValidStringList(data.statusHistory, 25) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        isValidStringList(data.participantUids, 2) && data.participantUids.size() >= 1 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReview(data) {
+      return data.tractorId is string && data.tractorId.size() >= 1 && data.tractorId.size() <= 128 &&
+        data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+        data.farmerId is string && data.farmerId.size() >= 1 && data.farmerId.size() <= 128 &&
+        data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 100 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() <= 500 &&
+        data.visible is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMaintenance(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.tractorId is string && data.tractorId.size() >= 1 && data.tractorId.size() <= 128 &&
+        data.tractorTitle is string && data.tractorTitle.size() >= 1 && data.tractorTitle.size() <= 150 &&
+        data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 120 &&
+        data.serviceDate is string && data.serviceDate.size() >= 4 && data.serviceDate.size() <= 30 &&
+        data.nextDueDate is string && data.nextDueDate.size() >= 4 && data.nextDueDate.size() <= 30 &&
+        data.costAmount is number && data.costAmount >= 0 && data.costAmount <= 1000000 &&
+        (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 500)) &&
+        data.status in ['SCHEDULED', 'COMPLETED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+        data.category in ['BOOKING', 'PAYMENT', 'WEATHER', 'VERIFICATION', 'EMERGENCY', 'SYSTEM'] &&
+        data.readStatus is bool &&
+        (!('relatedBookingId' in data) || data.relatedBookingId == null || (data.relatedBookingId is string && data.relatedBookingId.size() <= 128)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidComplaint(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100 &&
+        (!('targetUserId' in data) || data.targetUserId == null || (data.targetUserId is string && data.targetUserId.size() <= 128)) &&
+        data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 100 &&
+        (!('bookingId' in data) || data.bookingId == null || (data.bookingId is string && data.bookingId.size() <= 128)) &&
+        data.category in ['NO_SHOW', 'PRICING_DISPUTE', 'SAFETY', 'DAMAGE', 'FRAUD', 'OTHER'] &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+        data.status in ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'] &&
+        (!('adminResolution' in data) || data.adminResolution == null || (data.adminResolution is string && data.adminResolution.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.commissionPercent is number && data.commissionPercent >= 0 && data.commissionPercent <= 40 &&
+        data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 30 &&
+        data.promoBannerTitle is string && data.promoBannerTitle.size() <= 120 &&
+        data.promoBannerSubtitle is string && data.promoBannerSubtitle.size() <= 250 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Users (PII strictly isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'fullName', 'mobileNumber', 'email', 'village', 'district', 'state', 'preferredLanguage', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'mobileNumber', 'email', 'village', 'district', 'state', 'preferredLanguage', 'role', 'avatarUri', 'savedTractorIds', 'favouriteOwnerIds', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobileNumber', 'village', 'district', 'state', 'preferredLanguage', 'role', 'avatarUri', 'savedTractorIds', 'favouriteOwnerIds', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Owner Maintenance subcollection (isolated by {userId} wildcard)
+      match /maintenance/{recordId} {
+        allow get: if isSignedIn() && isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(recordId) &&
+          isOwner(userId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().keys().hasAll(['ownerId', 'tractorId', 'tractorTitle', 'serviceTitle', 'serviceDate', 'nextDueDate', 'costAmount', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'tractorId', 'tractorTitle', 'serviceTitle', 'serviceDate', 'nextDueDate', 'costAmount', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+          isValidMaintenance(incoming());
+
+        allow update: if isSignedIn() &&
+          isValidId(recordId) &&
+          isValidMaintenance(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['serviceTitle', 'serviceDate', 'nextDueDate', 'costAmount', 'notes', 'status', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(recordId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 2. Admins registry
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminId) && isValidAdminAccount(incoming());
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // 3. Tractors marketplace
+    match /tractors/{tractorId} {
+      allow get: if isSignedIn() && isValidId(tractorId) &&
+        (existing().verificationStatus == 'APPROVED' || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.verificationStatus == 'APPROVED' || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(tractorId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'ownerName', 'brand', 'model', 'manufacturingYear', 'horsepower', 'registrationNumber', 'village', 'district', 'state', 'latitude', 'longitude', 'serviceRadiusKm', 'services', 'attachments', 'hourlyRate', 'halfDayRate', 'fullDayRate', 'perAcreRate', 'fuelIncluded', 'operatorAvailable', 'transportAvailable', 'operatorChargePerHour', 'fuelChargePerHour', 'transportFlatFee', 'workingHours', 'availableNow', 'activeListing', 'demoListing', 'verificationStatus', 'ratingAvg', 'ratingCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'ownerName', 'brand', 'model', 'manufacturingYear', 'horsepower', 'registrationNumber', 'village', 'district', 'state', 'latitude', 'longitude', 'serviceRadiusKm', 'services', 'attachments', 'hourlyRate', 'halfDayRate', 'fullDayRate', 'perAcreRate', 'fuelIncluded', 'operatorAvailable', 'transportAvailable', 'operatorChargePerHour', 'fuelChargePerHour', 'transportFlatFee', 'workingHours', 'availableNow', 'activeListing', 'demoListing', 'verificationStatus', 'ratingAvg', 'ratingCount', 'photoUri', 'rcDocLabel', 'idProofLabel', 'createdAt', 'updatedAt']) &&
+        isValidTractor(incoming()) && (
+          isAdmin() ||
+          (incoming().verificationStatus == 'PENDING' && incoming().ratingAvg == 0 && incoming().ratingCount == 0)
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(tractorId) &&
+        isValidTractor(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().verificationStatus == existing().verificationStatus &&
+            incoming().ratingAvg == existing().ratingAvg &&
+            incoming().ratingCount == existing().ratingCount &&
+            incoming().demoListing == existing().demoListing &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'brand', 'model', 'manufacturingYear', 'horsepower', 'registrationNumber', 'village', 'district', 'state', 'latitude', 'longitude', 'serviceRadiusKm', 'services', 'attachments', 'hourlyRate', 'halfDayRate', 'fullDayRate', 'perAcreRate', 'fuelIncluded', 'operatorAvailable', 'transportAvailable', 'operatorChargePerHour', 'fuelChargePerHour', 'transportFlatFee', 'workingHours', 'availableNow', 'activeListing', 'photoUri', 'rcDocLabel', 'idProofLabel', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(tractorId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 4. Bookings
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) &&
+        (existing().farmerId == request.auth.uid || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.farmerId == request.auth.uid || resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(bookingId) &&
+        incoming().farmerId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['farmerId', 'farmerName', 'ownerId', 'ownerName', 'tractorId', 'tractorTitle', 'serviceType', 'attachments', 'tractorCount', 'emergencyRequest', 'pricingModel', 'landSizeAcres', 'durationHours', 'bookingDate', 'startTime', 'fieldAddress', 'fieldLatitude', 'fieldLongitude', 'operatorRequested', 'baseAmount', 'fuelCharge', 'operatorCharge', 'equipmentCharge', 'transportCharge', 'platformFee', 'taxAmount', 'totalAmount', 'status', 'paymentMethod', 'paymentStatus', 'statusHistory', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['farmerId', 'farmerName', 'ownerId', 'ownerName', 'tractorId', 'tractorTitle', 'serviceType', 'attachments', 'tractorCount', 'emergencyRequest', 'pricingModel', 'landSizeAcres', 'durationHours', 'bookingDate', 'startTime', 'fieldAddress', 'fieldLatitude', 'fieldLongitude', 'operatorRequested', 'specialInstructions', 'baseAmount', 'fuelCharge', 'operatorCharge', 'equipmentCharge', 'transportCharge', 'platformFee', 'taxAmount', 'totalAmount', 'status', 'paymentMethod', 'paymentStatus', 'paymentRef', 'rescheduleNote', 'statusHistory', 'createdAt', 'updatedAt']) &&
+        isValidBooking(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().farmerId == existing().farmerId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().tractorId == existing().tractorId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          // Action 1: Owner updates booking workflow status (non-terminal)
+          (
+            existing().ownerId == request.auth.uid &&
+            !(existing().status in ['WORK_COMPLETED', 'REJECTED', 'REFUNDED', 'CANCELLED']) &&
+            incoming().status in ['ACCEPTED', 'REJECTED', 'CONFIRMED', 'OWNER_TRAVELLING', 'WORK_STARTED', 'WORK_COMPLETED'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusHistory', 'updatedAt'])
+          ) ||
+          // Action 2: Farmer cancels, reschedules, or confirms payment (non-terminal)
+          (
+            existing().farmerId == request.auth.uid &&
+            !(existing().status in ['WORK_COMPLETED', 'REJECTED', 'REFUNDED']) &&
+            incoming().status in ['PENDING', 'CONFIRMED', 'CANCELLED', 'REFUND_PENDING'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusHistory', 'paymentMethod', 'paymentStatus', 'paymentRef', 'bookingDate', 'startTime', 'rescheduleNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(bookingId);
+
+      // Booking Chat Messages subcollection (denormalized participantUids for flat evaluation)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(bookingId) && isValidId(messageId) &&
+          (request.auth.uid in existing().participantUids || isAdmin());
+
+        allow list: if isSignedIn() &&
+          (request.auth.uid in resource.data.participantUids || isAdmin());
+
+        allow create: if isSignedIn() &&
+          isValidId(bookingId) &&
+          isValidId(messageId) &&
+          incoming().bookingId == bookingId &&
+          incoming().senderId == request.auth.uid &&
+          request.auth.uid in incoming().participantUids &&
+          incoming().keys().hasAll(['bookingId', 'participantUids', 'senderId', 'senderName', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['bookingId', 'participantUids', 'senderId', 'senderName', 'text', 'createdAt']) &&
+          isValidMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(bookingId) && isValidId(messageId);
+      }
+    }
+
+    // 5. Public Reviews
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId);
+      allow list: if isSignedIn() && (resource.data.visible == true || resource.data.farmerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(reviewId) &&
+        incoming().farmerId == request.auth.uid &&
+        incoming().visible == true &&
+        incoming().keys().hasAll(['tractorId', 'bookingId', 'farmerId', 'farmerName', 'ownerId', 'rating', 'comment', 'visible', 'createdAt']) &&
+        incoming().keys().hasOnly(['tractorId', 'bookingId', 'farmerId', 'farmerName', 'ownerId', 'rating', 'comment', 'visible', 'createdAt']) &&
+        isValidReview(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(reviewId) && (existing().farmerId == request.auth.uid || isAdmin());
+    }
+
+    // 6. Notifications
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (existing().recipientId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.recipientId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(notifId) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().keys().hasAll(['recipientId', 'senderId', 'title', 'body', 'category', 'readStatus', 'createdAt']) &&
+        incoming().keys().hasOnly(['recipientId', 'senderId', 'title', 'body', 'category', 'readStatus', 'relatedBookingId', 'createdAt']) &&
+        isValidNotification(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().senderId == existing().senderId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            existing().recipientId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['readStatus'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(notifId) && (existing().recipientId == request.auth.uid || isAdmin());
+    }
+
+    // 7. Complaints & Disputes
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(complaintId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().keys().hasAll(['reporterId', 'reporterName', 'targetName', 'category', 'description', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'reporterName', 'targetUserId', 'targetName', 'bookingId', 'category', 'description', 'status', 'adminResolution', 'createdAt', 'updatedAt']) &&
+        isValidComplaint(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        isAdmin() &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminResolution', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(complaintId);
+    }
+
+    // 8. Platform Configuration
+    match /platformConfig/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) &&
+        incoming().keys().hasAll(['commissionPercent', 'taxPercent', 'promoBannerTitle', 'promoBannerSubtitle', 'updatedAt']) &&
+        incoming().keys().hasOnly(['commissionPercent', 'taxPercent', 'promoBannerTitle', 'promoBannerSubtitle', 'updatedAt']) &&
+        isValidPlatformConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+  }
+}

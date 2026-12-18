@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and regional profile (Farmer or Tractor Owner)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "village": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ta"] },
+        "role": { "type": "string", "enum": ["FARMER", "OWNER"] },
+        "avatarUri": { "type": "string" },
+        "savedTractorIds": { "type": "array" },
+        "favouriteOwnerIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "fullName", "mobileNumber", "email", "village", "district", "state", "preferredLanguage", "role", "createdAt", "updatedAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Trusted platform administrator registry document",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Tractor": {
+      "title": "Tractor",
+      "description": "Agricultural tractor and implement listing owned by a Tractor Owner",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "manufacturingYear": { "type": "integer" },
+        "horsepower": { "type": "integer" },
+        "registrationNumber": { "type": "string" },
+        "village": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "serviceRadiusKm": { "type": "integer" },
+        "services": { "type": "array" },
+        "attachments": { "type": "array" },
+        "hourlyRate": { "type": "number" },
+        "halfDayRate": { "type": "number" },
+        "fullDayRate": { "type": "number" },
+        "perAcreRate": { "type": "number" },
+        "fuelIncluded": { "type": "boolean" },
+        "operatorAvailable": { "type": "boolean" },
+        "transportAvailable": { "type": "boolean" },
+        "operatorChargePerHour": { "type": "number" },
+        "fuelChargePerHour": { "type": "number" },
+        "transportFlatFee": { "type": "number" },
+        "workingHours": { "type": "string" },
+        "availableNow": { "type": "boolean" },
+        "activeListing": { "type": "boolean" },
+        "demoListing": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "photoUri": { "type": "string" },
+        "rcDocLabel": { "type": "string" },
+        "idProofLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "brand", "model", "manufacturingYear", "horsepower", "registrationNumber", "village", "district", "state", "latitude", "longitude", "serviceRadiusKm", "services", "attachments", "hourlyRate", "halfDayRate", "fullDayRate", "perAcreRate", "fuelIncluded", "operatorAvailable", "transportAvailable", "operatorChargePerHour", "fuelChargePerHour", "transportFlatFee", "workingHours", "availableNow", "activeListing", "demoListing", "verificationStatus", "ratingAvg", "ratingCount", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Tractor service booking request with transparent price breakdown and lifecycle status",
+      "type": "object",
+      "properties": {
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "tractorId": { "type": "string" },
+        "tractorTitle": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "attachments": { "type": "array" },
+        "tractorCount": { "type": "integer" },
+        "emergencyRequest": { "type": "boolean" },
+        "pricingModel": { "type": "string", "enum": ["HOURLY", "HALF_DAY", "FULL_DAY", "PER_ACRE", "CUSTOM"] },
+        "landSizeAcres": { "type": "number" },
+        "durationHours": { "type": "integer" },
+        "bookingDate": { "type": "string" },
+        "startTime": { "type": "string" },
+        "fieldAddress": { "type": "string" },
+        "fieldLatitude": { "type": "number" },
+        "fieldLongitude": { "type": "number" },
+        "operatorRequested": { "type": "boolean" },
+        "specialInstructions": { "type": "string" },
+        "baseAmount": { "type": "number" },
+        "fuelCharge": { "type": "number" },
+        "operatorCharge": { "type": "number" },
+        "equipmentCharge": { "type": "number" },
+        "transportCharge": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "OWNER_TRAVELLING", "WORK_STARTED", "WORK_COMPLETED", "CANCELLED", "REFUND_PENDING", "REFUNDED"] },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "DEBIT_CARD", "CREDIT_CARD", "NET_BANKING", "CASH"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PAID", "DEMO_PAID", "REFUND_PENDING", "REFUNDED"] },
+        "paymentRef": { "type": "string" },
+        "rescheduleNote": { "type": "string" },
+        "statusHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmerId", "farmerName", "ownerId", "ownerName", "tractorId", "tractorTitle", "serviceType", "attachments", "tractorCount", "emergencyRequest", "pricingModel", "landSizeAcres", "durationHours", "bookingDate", "startTime", "fieldAddress", "fieldLatitude", "fieldLongitude", "operatorRequested", "baseAmount", "fuelCharge", "operatorCharge", "equipmentCharge", "transportCharge", "platformFee", "taxAmount", "totalAmount", "status", "paymentMethod", "paymentStatus", "statusHistory", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "In-app chat message scoped to a booking between farmer and owner",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "participantUids", "senderId", "senderName", "text", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Farmer review and rating for a completed tractor booking",
+      "type": "object",
+      "properties": {
+        "tractorId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tractorId", "bookingId", "farmerId", "farmerName", "ownerId", "rating", "comment", "visible", "createdAt"]
+    },
+    "MaintenanceRecord": {
+      "title": "MaintenanceRecord",
+      "description": "Tractor servicing and preventive maintenance schedule owned by a tractor owner",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "tractorId": { "type": "string" },
+        "tractorTitle": { "type": "string" },
+        "serviceTitle": { "type": "string" },
+        "serviceDate": { "type": "string" },
+        "nextDueDate": { "type": "string" },
+        "costAmount": { "type": "number" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["SCHEDULED", "COMPLETED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tractorId", "tractorTitle", "serviceTitle", "serviceDate", "nextDueDate", "costAmount", "status", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app booking, payment, weather, verification, and emergency notification",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["BOOKING", "PAYMENT", "WEATHER", "VERIFICATION", "EMERGENCY", "SYSTEM"] },
+        "readStatus": { "type": "boolean" },
+        "relatedBookingId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "senderId", "title", "body", "category", "readStatus", "createdAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Trust and safety report or dispute filed by a user for admin resolution",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "targetName": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "category": { "type": "string", "enum": ["NO_SHOW", "PRICING_DISPUTE", "SAFETY", "DAMAGE", "FRAUD", "OTHER"] },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_REVIEW", "RESOLVED", "DISMISSED"] },
+        "adminResolution": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reporterName", "targetName", "category", "description", "status", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Admin-managed commission rate, tax percentage, and seasonal offers",
+      "type": "object",
+      "properties": {
+        "commissionPercent": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "promoBannerTitle": { "type": "string" },
+        "promoBannerSubtitle": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["commissionPercent", "taxPercent", "promoBannerTitle", "promoBannerSubtitle", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account and profile documents isolated by userId"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Trusted administrator accounts"
+    },
+    "/tractors/{tractorId}": {
+      "schema": { "$ref": "#/entities/Tractor" },
+      "description": "Marketplace tractor and implement listings"
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Tractor service bookings between farmers and tractor owners"
+    },
+    "/bookings/{bookingId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Booking-scoped in-app chat messages"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Public farmer reviews for tractors"
+    },
+    "/users/{userId}/maintenance/{recordId}": {
+      "schema": { "$ref": "#/entities/MaintenanceRecord" },
+      "description": "Owner-scoped tractor maintenance schedules and records"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User-scoped in-app notifications"
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Trust and safety complaints and disputes"
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Platform-wide commission and offer configuration"
+    }
+  }
+}

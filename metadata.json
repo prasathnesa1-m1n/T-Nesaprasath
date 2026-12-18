@@ -1,0 +1,6 @@
+{
+  "name": "Tractor Nanban",
+  "description": "India's smart tractor rental and agricultural equipment booking marketplace for farmers, tractor owners, and administrators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
